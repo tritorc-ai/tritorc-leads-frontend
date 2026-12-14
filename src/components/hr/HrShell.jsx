@@ -14,6 +14,7 @@ const NAV = [
   { href: "/hr-admin/talent-pool", label: "Talent pool" },
   { href: "/hr-admin/templates", label: "Templates" },
   { href: "/hr-admin/emails", label: "Sent emails" },
+  { href: "/hr-admin/settings", label: "Settings" },
 ];
 
 function Login({ notice, onSuccess }) {
