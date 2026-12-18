@@ -15,6 +15,16 @@ function locationSummary(location) {
   return { kind: "exact", text: place || `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}` };
 }
 
+// Page URLs come from visitors' browsers, so only plain web links may become clickable (blocks javascript: URLs).
+export function safeHttpUrl(value) {
+  try {
+    const u = new URL(String(value || ""));
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : "";
+  } catch (e) {
+    return "";
+  }
+}
+
 export function leadView(lead) {
   const withoutLocation = splitLocation(lead.message);
   const location = withoutLocation.location;
@@ -47,6 +57,7 @@ export function leadView(lead) {
     place: location ? [location.city, location.region, location.country].filter(Boolean).join(", ") : "",
     pageName: lead.page_name || parsed.source.page_name || "",
     pageUrl,
+    pageLink: safeHttpUrl(pageUrl),
     referrer: lead.referrer || parsed.source.referrer || "",
     campaignId: lead.campaign_id || campaignFromUrl(pageUrl),
     countryCode,

@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { format } from "date-fns";
-import { Check, Copy, FileText, Mail, MessageCircle, Phone } from "lucide-react";
+import { Check, Copy, ExternalLink, FileText, Mail, MessageCircle, Phone } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import StatusBadge from "@/components/admin/StatusBadge";
 import { ago, fullDate } from "@/lib/adminDates";
 import { findCountryByPhone } from "@/lib/countryDial";
+import { leadFormUrl } from "@/lib/formUrl";
 import LeadReplyPanel from "./LeadReplyPanel";
 
 const STATUS_OPTIONS = [
@@ -182,6 +183,20 @@ export default function LegacyLeadDrawer({ kind, lead, role, onClose, onStatusCh
                   <span className="font-mono">#{lead.id}</span>
                 </Field>
                 <Field label="Last updated">{lead.updated_at ? safe(() => fullDate(lead.updated_at)) : ""}</Field>
+                {leadFormUrl(lead) && (
+                  <Field label="Form page">
+                    <a
+                      href={leadFormUrl(lead)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-start gap-1 break-all text-[#D6312F] hover:underline"
+                      title="Open the page this form was filled on"
+                    >
+                      <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>{leadFormUrl(lead)}</span>
+                    </a>
+                  </Field>
+                )}
               </section>
 
               {/* Status */}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCheck, Inbox, MapPin } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CheckCheck, ExternalLink, Inbox, MapPin } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ago, fmtSeconds, fullDate } from "@/lib/adminDates";
@@ -121,9 +121,23 @@ export default function LeadsTable({ leads, loading, sort, order, onSort, onOpen
                       </TableCell>
                       <TableCell>
                         <p className="font-mono text-xs">{v.campaignId || "—"}</p>
-                        <p className="max-w-[14rem] truncate text-xs text-gray-500" title={v.pageName}>
-                          {v.pageName || "—"}
-                        </p>
+                        {v.pageLink ? (
+                          <a
+                            href={v.pageLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex max-w-[14rem] items-center gap-1 text-xs text-[#D6312F] hover:underline"
+                            title={`Open the form page: ${v.pageUrl}`}
+                          >
+                            <span className="truncate">{v.pageName || v.pageUrl}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                          </a>
+                        ) : (
+                          <p className="max-w-[14rem] truncate text-xs text-gray-500" title={v.pageName}>
+                            {v.pageName || "—"}
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">
                         <p className="line-clamp-2 max-w-[16rem] text-xs text-gray-600" title={v.message}>

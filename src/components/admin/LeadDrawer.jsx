@@ -183,8 +183,20 @@ export default function LeadDrawer({ lead, canEdit, onClose, onStatusChange, onR
                   <Field label="Page">{v.pageName}</Field>
                   {v.pageUrl && (
                     <div className="col-span-2">
-                      <p className="text-xs font-bold uppercase text-gray-500">Page URL</p>
-                      <p className="mt-0.5 break-all rounded border bg-gray-50 p-2 text-xs text-gray-600">{v.pageUrl}</p>
+                      <p className="text-xs font-bold uppercase text-gray-500">Form page</p>
+                      {v.pageLink ? (
+                        <a
+                          href={v.pageLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-0.5 flex items-start gap-2 break-all rounded border bg-gray-50 p-2 text-xs text-[#D6312F] hover:bg-red-50 hover:underline"
+                        >
+                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>{v.pageUrl}</span>
+                        </a>
+                      ) : (
+                        <p className="mt-0.5 break-all rounded border bg-gray-50 p-2 text-xs text-gray-600">{v.pageUrl}</p>
+                      )}
                     </div>
                   )}
                   {v.referrer && <Field label="Referrer" className="col-span-2">{v.referrer}</Field>}
