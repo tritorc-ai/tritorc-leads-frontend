@@ -14,6 +14,7 @@ export const useChatAdmin = () => useContext(Ctx);
 
 const NAV = [
   { href: "/admin/chat", label: "Inbox", exact: true },
+  { href: "/admin/chat/knowledge", label: "Knowledge" },
   { href: "/admin/chat/settings", label: "Settings" },
 ];
 const PRESENCE = [
