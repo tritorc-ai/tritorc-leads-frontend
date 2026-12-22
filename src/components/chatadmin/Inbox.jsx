@@ -26,9 +26,15 @@ function Row({ r, active, unread, onClick, extra }) {
         {unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D6312F]" aria-label="New messages" />}
       </div>
       <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-gray-500">
-        <span className="truncate">{pagePath(r.page_url) || "—"}</span>
+        <span className="truncate">{[r.visitor_company, r.visitor_name ? r.visitor_email : null].filter(Boolean).join(" · ") || pagePath(r.page_url) || "—"}</span>
         {extra}
       </div>
+      {(r.resolution === "unresolved" || r.lead_ref) && (
+        <div className="mt-1 flex flex-wrap gap-1 text-[11px] font-semibold">
+          {r.resolution === "unresolved" && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Not resolved by the assistant</span>}
+          {r.lead_ref && <span className="rounded bg-green-100 px-1.5 py-0.5 text-green-800">Lead {r.lead_ref}</span>}
+        </div>
+      )}
     </button>
   );
 }

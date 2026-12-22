@@ -124,7 +124,8 @@ export default function Conversation({ sessionId, onSeen, onLeave }) {
         <header className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
           <div className="min-w-0 flex-1">
             <p className="truncate font-bold">{session.name || session.email || `Visitor #${session.id}`}</p>
-            <p className="text-xs text-gray-500">Chat #{session.id}{session.country ? ` · ${session.country}` : ""}</p>
+            <p className="truncate text-xs text-gray-500">{[session.company, session.email, session.phone].filter(Boolean).join(" · ") || "No details given"}</p>
+            <p className="text-xs text-gray-400">Chat #{session.id}{session.country ? ` · ${session.country}` : ""}</p>
           </div>
           <Badge tone={{ bot: "blue", waiting: "amber", human: "green", closed: "gray" }[session.mode]}>{{ bot: "With the assistant", waiting: "Waiting", human: "With a person", closed: "Ended" }[session.mode]}</Badge>
           {waiting && <button type="button" disabled={busy} onClick={accept} className={btnPrimary}><UserRoundCheck className="h-4 w-4" />Accept chat</button>}
@@ -170,12 +171,15 @@ export default function Conversation({ sessionId, onSeen, onLeave }) {
           <dl className="space-y-3">
             <Info label="Name">{session.name}</Info>
             <Info label="Email">{session.email && <a className="underline" href={`mailto:${session.email}`}>{session.email}</a>}</Info>
+            <Info label="Company">{session.company}</Info>
             <Info label="Phone">{session.phone && <a className="underline" href={`tel:${session.phone}`}>{session.phone}</a>}</Info>
             <Info label="Country">{session.country}</Info>
             <Info label="Language">{session.locale}</Info>
             <Info label="Page">{session.pageUrl && <a className="inline-flex items-center gap-1 underline" href={session.pageUrl} target="_blank" rel="noreferrer">{(() => { try { return new URL(session.pageUrl).pathname; } catch { return session.pageUrl; } })()}<ExternalLink className="h-3 w-3" /></a>}</Info>
             <Info label="Product">{session.productSlug}</Info>
             <Info label="Started">{fmtDateTime(session.startedAt)}</Info>
+            <Info label="Assistant">{session.resolution === "resolved" ? "Visitor said it was resolved" : session.resolution === "unresolved" ? "Visitor said it was not resolved" : null}</Info>
+            <Info label="Lead">{session.leadRef}</Info>
             <Info label="Handoff">{handoff ? `${handoff.reason} · ${handoff.status}` : null}</Info>
           </dl>
         </Card>
