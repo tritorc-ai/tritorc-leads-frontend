@@ -17,6 +17,8 @@ const LIST_LIMIT = 200;
 
 const placeOf = (p) => [p.city, p.region, p.place_country || p.country].filter(Boolean).join(", ") || p.country || "Location shared";
 
+import CountryPerformance from "./CountryPerformance";
+
 export default function MapView() {
   const router = useRouter();
   const { refreshKey } = useContext(AdminContext);
@@ -442,6 +444,10 @@ export default function MapView() {
             <p className="border-t px-4 py-2 text-xs text-gray-400">Showing the newest {LIST_LIMIT}. Narrow the filters to see others.</p>
           )}
         </aside>
+      </div>
+
+      <div className="pt-4">
+        <CountryPerformance embedded />
       </div>
     </div>
   );
