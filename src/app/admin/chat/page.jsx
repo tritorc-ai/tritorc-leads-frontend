@@ -2,6 +2,6 @@
 
 import Inbox from "@/components/chatadmin/Inbox";
 
-export default function Page() {
+export default function ChatInboxPage() {
   return <Inbox />;
 }

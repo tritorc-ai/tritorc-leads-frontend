@@ -105,7 +105,7 @@ export default function Inbox() {
 
   if (!loaded) return <div className="h-64 animate-pulse rounded-xl bg-gray-100" />;
   return (
-    <div className="grid h-[calc(100dvh-9rem)] gap-4 lg:h-[calc(100dvh-6.5rem)] lg:grid-cols-[320px_minmax(0,1fr)]">
+    <div className="grid h-[calc(100dvh-11.5rem)] gap-4 lg:h-[calc(100dvh-9.5rem)] lg:grid-cols-[320px_minmax(0,1fr)]">
       <div className={`${selected ? "hidden lg:block" : ""} min-h-0`}>{list}</div>
       <div className={`${selected ? "" : "hidden lg:flex"} min-h-0 flex-col`}>
         {selected ? (

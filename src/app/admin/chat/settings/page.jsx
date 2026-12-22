@@ -2,6 +2,6 @@
 
 import SettingsView from "@/components/chatadmin/SettingsView";
 
-export default function Page() {
+export default function ChatSettingsPage() {
   return <SettingsView />;
 }

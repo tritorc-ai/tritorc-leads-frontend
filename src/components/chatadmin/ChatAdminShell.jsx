@@ -1,20 +1,20 @@
 "use client";
 
-// Login gate, top bar and the shared live data of the chat agents' area: the queue, the agent's presence and the
-// alerts (sound, desktop notification, tab title). Screens read it with useChatAdmin().
+// The chat tab of the leads dashboard: signs in with the dashboard login, then holds the shared live data of the
+// chat area: the queue, the agent's presence and the alerts (sound, desktop notification, tab title). Screens read
+// it with useChatAdmin(). It sits inside the dashboard's own shell (top bar, user menu, log out).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, BellOff, Loader2, LogOut } from "lucide-react";
-import { Toaster } from "@/components/ui/sonner";
-import chatApi, { chatIsSignedIn, chatLogin, chatLogout, errorText, openAgentStream, storeAgent, storedAgent } from "@/lib/chatAdminApi";
+import { Bell, BellOff, Loader2 } from "lucide-react";
+import chatApi, { chatLogout, chatSso, endDashboardSession, errorText, openAgentStream, storeAgent } from "@/lib/chatAdminApi";
 
 const Ctx = createContext(null);
 export const useChatAdmin = () => useContext(Ctx);
 
 const NAV = [
-  { href: "/chat-admin", label: "Inbox", exact: true },
-  { href: "/chat-admin/settings", label: "Settings" },
+  { href: "/admin/chat", label: "Inbox", exact: true },
+  { href: "/admin/chat/settings", label: "Settings" },
 ];
 const PRESENCE = [
   { value: "online", label: "Online", dot: "bg-green-500" },
@@ -22,43 +22,7 @@ const PRESENCE = [
   { value: "offline", label: "Offline", dot: "bg-gray-400" },
 ];
 
-function Login({ notice, onSuccess }) {
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.target));
-    setLoading(true);
-    setError("");
-    try {
-      await chatLogin(f.email, f.password);
-      onSuccess();
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
-        <p className="text-center text-sm font-bold tracking-widest text-[#D6312F]">TRITORC</p>
-        <h1 className="mb-6 text-center text-2xl font-black">Chat inbox</h1>
-        {notice && !error && <p role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{notice}</p>}
-        <label className="sr-only" htmlFor="chat-email">Email</label>
-        <input id="chat-email" name="email" type="email" placeholder="Email" autoComplete="username" required className="mb-3 w-full rounded-lg border px-4 py-3 caret-black" />
-        <label className="sr-only" htmlFor="chat-password">Password</label>
-        <input id="chat-password" name="password" type="password" placeholder="Password" autoComplete="current-password" required className="mb-4 w-full rounded-lg border px-4 py-3 caret-black" />
-        {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
-        <button disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#D6312F] py-3 font-bold text-white hover:bg-[#b72826] disabled:opacity-60">
-          {loading && <Loader2 className="h-4 w-4 animate-spin" />}Log in
-        </button>
-      </form>
-    </div>
-  );
-}
-
-// Two short tones. Browsers only allow sound after the agent has clicked something on the page, which logging in is.
+// Two short tones. Browsers only allow sound after the agent has clicked something on the page, which logging in to the dashboard is.
 function beep() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -142,10 +106,13 @@ function Shell({ children, initial, onLogout }) {
   }, [refresh, refreshSoon, notify, onLogout]);
 
   // The tab title shows how many chats are waiting.
+  const originalTitle = useRef(null);
   useEffect(() => {
+    if (originalTitle.current === null) originalTitle.current = document.title;
     const n = queue.waiting.length;
     document.title = n ? `(${n}) Chat inbox · Tritorc` : "Chat inbox · Tritorc";
   }, [queue.waiting.length]);
+  useEffect(() => () => { if (originalTitle.current !== null) document.title = originalTitle.current; }, []);
 
   const setPresence = async (presence) => {
     try {
@@ -172,74 +139,76 @@ function Shell({ children, initial, onLogout }) {
   const presence = PRESENCE.find((p) => p.value === agent?.presence) || PRESENCE[2];
   return (
     <Ctx.Provider value={value}>
-      <div className="min-h-screen bg-gray-50 text-gray-900">
-        <header className="sticky top-0 z-30 border-b bg-white">
-          <div className="mx-auto flex min-h-14 max-w-[110rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5 md:px-6">
-            <Link href="/chat-admin" className="flex items-baseline gap-2">
-              <span className="text-sm font-black tracking-widest text-[#D6312F]">TRITORC</span>
-              <span className="hidden text-sm font-semibold text-gray-500 sm:inline">Chat</span>
-            </Link>
-            <nav className="flex items-center gap-1" aria-label="Chat sections">
-              {NAV.map((item) => {
-                const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-                return (
-                  <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold ${active ? "bg-red-50 text-[#D6312F]" : "text-gray-600 hover:bg-gray-100"}`}>
-                    {item.label}
-                    {item.exact && queue.waiting.length > 0 && <span className="ml-1.5 rounded-full bg-[#D6312F] px-1.5 py-0.5 text-xs text-white">{queue.waiting.length}</span>}
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="ml-auto flex items-center gap-2">
-              {!connected && <span className="hidden rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 sm:inline">Reconnecting…</span>}
-              <label className="flex items-center gap-1.5 text-sm">
-                <span className={`h-2.5 w-2.5 rounded-full ${presence.dot}`} aria-hidden="true" />
-                <span className="sr-only">Your status</span>
-                <select value={agent?.presence || "offline"} onChange={(e) => setPresence(e.target.value)} className="rounded-lg border bg-white px-2 py-1 text-sm font-semibold">
-                  {PRESENCE.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                </select>
-              </label>
-              <button onClick={toggleAlerts} aria-pressed={alertsOn} aria-label={alertsOn ? "Turn alerts off" : "Turn alerts on"} title={alertsOn ? "Alerts on" : "Alerts off"}
-                className="rounded-lg p-2 text-gray-600 hover:bg-gray-100">{alertsOn ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}</button>
-              <div className="hidden text-right leading-tight md:block">
-                <p className="text-sm font-semibold">{agent?.name || "Signed in"}</p>
-                <p className="text-xs capitalize text-gray-500">{agent?.role}</p>
-              </div>
-              <button onClick={() => { chatApi.post("/presence", { presence: "offline" }).catch(() => {}).finally(onLogout); }} aria-label="Log out" title="Log out"
-                className="rounded-lg p-2 text-gray-600 hover:bg-gray-100 hover:text-[#D6312F]"><LogOut className="h-5 w-5" /></button>
+      <div className="sticky top-14 z-20 border-b bg-white">
+        <div className="mx-auto flex min-h-[2.75rem] max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5 md:px-6">
+          <nav className="flex items-center gap-1" aria-label="Chat sections">
+            {NAV.map((item) => {
+              const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+              return (
+                <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold ${active ? "bg-red-50 text-[#D6312F]" : "text-gray-600 hover:bg-gray-100"}`}>
+                  {item.label}
+                  {item.exact && queue.waiting.length > 0 && <span className="ml-1.5 rounded-full bg-[#D6312F] px-1.5 py-0.5 text-xs text-white">{queue.waiting.length}</span>}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            {!connected && <span className="hidden rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 sm:inline">Reconnecting…</span>}
+            <label className="flex items-center gap-1.5 text-sm">
+              <span className={`h-2.5 w-2.5 rounded-full ${presence.dot}`} aria-hidden="true" />
+              <span className="sr-only">Your status</span>
+              <select value={agent?.presence || "offline"} onChange={(e) => setPresence(e.target.value)} className="rounded-lg border bg-white px-2 py-1 text-sm font-semibold">
+                {PRESENCE.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </label>
+            <button onClick={toggleAlerts} aria-pressed={alertsOn} aria-label={alertsOn ? "Turn alerts off" : "Turn alerts on"} title={alertsOn ? "Alerts on" : "Alerts off"}
+              className="rounded-lg p-2 text-gray-600 hover:bg-gray-100">{alertsOn ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}</button>
+            <div className="hidden text-right leading-tight md:block">
+              <p className="text-sm font-semibold">{agent?.name || "Signed in"}</p>
+              <p className="text-xs capitalize text-gray-500">{agent?.role}</p>
             </div>
           </div>
-        </header>
-        <main className="mx-auto max-w-[110rem] px-4 py-4 md:px-6">{children}</main>
-        <Toaster richColors position="top-right" />
+        </div>
       </div>
+      <div className="mx-auto max-w-7xl px-4 py-4 md:px-6">{children}</div>
     </Ctx.Provider>
   );
 }
 
 export default function ChatAdminShell({ children }) {
-  const [authed, setAuthed] = useState(null);
+  const [state, setState] = useState({ status: "loading", error: "", denied: false });
   const [initial, setInitial] = useState(null);
-  const [notice, setNotice] = useState("");
 
-  const logout = useCallback((message) => {
-    chatLogout();
-    setAuthed(false);
-    setInitial(null);
-    if (typeof message === "string") setNotice(message);
+  const connect = useCallback(async () => {
+    setState({ status: "loading", error: "", denied: false });
+    try {
+      setInitial(await chatSso());
+      setState({ status: "ready", error: "", denied: false });
+    } catch (err) {
+      chatLogout();
+      // The dashboard login itself has lapsed: hand back to the dashboard's own login screen.
+      if (err?.response?.status === 401) { endDashboardSession(); return; }
+      setState({ status: "error", error: errorText(err), denied: err?.response?.status === 403 });
+    }
   }, []);
-  const handleLogout = useCallback(() => logout(), [logout]);
 
   useEffect(() => {
-    setAuthed(chatIsSignedIn());
-    setInitial(storedAgent());
-    const expired = () => { setAuthed(false); setInitial(null); setNotice("Your session ended. Please log in again."); };
-    window.addEventListener("tritorc-chat-expired", expired);
-    return () => window.removeEventListener("tritorc-chat-expired", expired);
-  }, []);
+    connect();
+    // The chat login ended (it lasts 12 hours): sign in again from the dashboard login without bothering the person.
+    window.addEventListener("tritorc-chat-expired", connect);
+    return () => window.removeEventListener("tritorc-chat-expired", connect);
+  }, [connect]);
 
-  if (authed === null) return <div className="min-h-screen bg-gray-100" />;
-  if (!authed) return <><Login notice={notice} onSuccess={() => { setNotice(""); setInitial(storedAgent()); setAuthed(true); }} /><Toaster /></>;
-  return <Shell initial={initial} onLogout={handleLogout}>{children}</Shell>;
+  if (state.status === "loading") return <div className="flex items-center justify-center gap-2 py-24 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" />Opening the chat inbox…</div>;
+  if (state.status === "error") {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <h1 className="text-xl font-black">{state.denied ? "No access to chat" : "Could not open the chat inbox"}</h1>
+        <p role="alert" className="mt-2 text-sm text-gray-600">{state.error}</p>
+        {!state.denied && <button onClick={connect} className="mt-4 rounded-lg bg-[#D6312F] px-4 py-2 text-sm font-bold text-white hover:bg-[#b72826]">Try again</button>}
+      </div>
+    );
+  }
+  return <Shell initial={initial} onLogout={connect}>{children}</Shell>;
 }

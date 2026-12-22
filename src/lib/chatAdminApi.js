@@ -1,18 +1,23 @@
 import axios from 'axios';
 import { API_BASE } from './api';
+import { getToken, logout as dashboardLogout } from './auth';
 
-// The chat agents' area has its own login and its own stored token, separate from the leads dashboard's and the
-// HR area's: one login never opens another.
+// The chat inbox is a tab of the leads dashboard and signs in with the dashboard login: the dashboard token is
+// exchanged once for a chat token (POST /auth/sso), kept apart from the dashboard's own token and sent only to the
+// chat endpoints.
 const TOKEN_KEY = 'tritorc_chat_agent_token';
 const USER_KEY = 'tritorc_chat_agent';
 // NEXT_PUBLIC_CHAT_API_BASE_URL points only the chat area at a different backend (for example a local one) while the
 // rest of the dashboard keeps using NEXT_PUBLIC_API_BASE_URL.
-const CHAT_API_BASE = (process.env.NEXT_PUBLIC_CHAT_API_BASE_URL || API_BASE).replace(/\/+$/, '');
-const BASE = `${CHAT_API_BASE}/api/chat-admin`;
+// The value "auto" (local testing only) means "port 4200 on whichever host this page was opened on".
+const configured = () => (process.env.NEXT_PUBLIC_CHAT_API_BASE_URL || API_BASE).replace(/\/+$/, '');
+const origin = () => (configured() === 'auto' && typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:4200` : configured());
+const base = () => `${origin()}/api/chat-admin`;
 
-const chat = axios.create({ baseURL: BASE, timeout: 30000 });
+const chat = axios.create({ timeout: 30000 });
 
 chat.interceptors.request.use((config) => {
+  config.baseURL = base();
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem(TOKEN_KEY);
     if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -24,7 +29,7 @@ chat.interceptors.response.use(
   (r) => r,
   (error) => {
     const url = error.config?.url || '';
-    if (error.response?.status === 401 && !url.includes('/auth/login')) {
+    if (error.response?.status === 401 && !url.includes('/auth/sso')) {
       chatLogout();
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('tritorc-chat-expired'));
     }
@@ -32,11 +37,19 @@ chat.interceptors.response.use(
   }
 );
 
-export async function chatLogin(email, password) {
-  const { data } = await chat.post('/auth/login', { email, password });
+// Exchanges the dashboard login for a chat login. 401 = the dashboard login has lapsed, 403 = this dashboard role (or
+// this person's chat access) cannot answer chats.
+export async function chatSso() {
+  const { data } = await axios.post(`${base()}/auth/sso`, null, { headers: { Authorization: `Bearer ${getToken()}` }, timeout: 30000 });
   localStorage.setItem(TOKEN_KEY, data.token);
   localStorage.setItem(USER_KEY, JSON.stringify(data.agent));
   return data.agent;
+}
+
+// The dashboard login itself has ended: clear it and let the dashboard show its own login.
+export function endDashboardSession() {
+  dashboardLogout();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('tritorc-auth-expired'));
 }
 
 export function chatLogout() {
@@ -62,7 +75,7 @@ export function openAgentStream({ onHint, onState, onExpired }) {
   (async () => {
     while (!stopped) {
       try {
-        const res = await fetch(`${BASE}/stream`, { headers: { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}` }, signal: controller.signal });
+        const res = await fetch(`${base()}/stream`, { headers: { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}` }, signal: controller.signal });
         if (res.status === 401) { chatLogout(); onExpired(); return; }
         if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
         const reader = res.body.getReader();
