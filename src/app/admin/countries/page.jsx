@@ -1,12 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import AdminShell from "@/components/admin/AdminShell";
-import CountryPerformance from "@/components/admin/CountryPerformance";
-
-export default function AdminCountries() {
-  return (
-    <AdminShell>
-      <CountryPerformance />
-    </AdminShell>
-  );
+export default function Page() {
+  redirect("/admin/map");
 }

@@ -22,6 +22,8 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // Where the old dashboard's leads (contact, product, distribution) came from. These forms have no GPS, so a lead is
 // placed by the country of its phone number, shown as one circle per country with the number of leads.
+import CountryPerformance from "@/components/admin/CountryPerformance";
+
 export default function LeadsMap({ initialData = null }) {
   const [data, setData] = useState(initialData); // { product: [...], contact: [...], distribution: [...], truncated }
   const [error, setError] = useState("");
@@ -282,6 +284,10 @@ export default function LeadsMap({ initialData = null }) {
             For exact locations of PPC leads, see the <Link href="/admin/map" className="text-[#D6312F] hover:underline">PPC map</Link>.
           </div>
         </aside>
+      </div>
+
+      <div className="pt-4">
+        <CountryPerformance embedded />
       </div>
     </div>
   );

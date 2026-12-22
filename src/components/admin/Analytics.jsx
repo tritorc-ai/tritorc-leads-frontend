@@ -8,6 +8,7 @@ import { fetchPPCStats } from "@/lib/api";
 import { presetRange, timeZone, toApiRange } from "@/lib/adminDates";
 import DateRangePicker from "./DateRangePicker";
 import { LeadsOverTimeChart } from "./Charts";
+import FormPerformance from "./FormPerformance";
 
 // Which form pages produce leads.
 //
@@ -90,7 +91,7 @@ export default function Analytics() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-black">Analytics</h1>
-          <p className="text-sm text-gray-500">Which form pages bring in leads, and which work better.</p>
+          <p className="text-sm text-gray-500">Which form pages bring in leads, and which work better, including website forms.</p>
         </div>
         <DateRangePicker from={range.from} to={range.to} onChange={setRange} />
       </div>
@@ -169,6 +170,8 @@ export default function Analytics() {
           </section>
         </div>
       )}
+
+      <FormPerformance range={range} />
     </div>
   );
 }

@@ -31,7 +31,7 @@ function SortHead({ label, col, sort, onSort, title }) {
   );
 }
 
-export default function CountryPerformance() {
+export default function CountryPerformance({ embedded = false }) {
   const [range, setRange] = useState(() => presetRange("30d"));
   const [site, setSite] = useState(null);
   const [ppc, setPpc] = useState(null); // stats.byCountry
@@ -146,7 +146,7 @@ export default function CountryPerformance() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-black">Countries</h1>
+          {embedded ? <h2 className="text-xl font-black">Leads by country</h2> : <h1 className="text-2xl font-black">Countries</h1>}
           <p className="text-sm text-gray-500">Which markets send the most leads, and through which pages.</p>
         </div>
         <DateRangePicker from={range.from} to={range.to} onChange={setRange} />

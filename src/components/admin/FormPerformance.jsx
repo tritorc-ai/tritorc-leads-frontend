@@ -31,8 +31,9 @@ function SortHead({ label, col, sort, onSort, title }) {
   );
 }
 
-export default function FormPerformance() {
-  const [range, setRange] = useState(() => presetRange("30d"));
+export default function FormPerformance({ range: sharedRange = null }) {
+  const [ownRange, setRange] = useState(() => presetRange("30d"));
+  const range = sharedRange || ownRange;
   const [site, setSite] = useState(null); // { product: [], contact: [], distribution: [], truncated }
   const [ppc, setPpc] = useState(null); // stats.byPage, or [] when PPC is unavailable
   const [error, setError] = useState("");
@@ -115,13 +116,15 @@ export default function FormPerformance() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-black">Form performance</h1>
-          <p className="text-sm text-gray-500">Which pages the forms were filled on, and how many leads each brought in.</p>
+      {!sharedRange && (
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="text-2xl font-black">Form performance</h1>
+            <p className="text-sm text-gray-500">Which pages the forms were filled on, and how many leads each brought in.</p>
+          </div>
+          <DateRangePicker from={range.from} to={range.to} onChange={setRange} />
         </div>
-        <DateRangePicker from={range.from} to={range.to} onChange={setRange} />
-      </div>
+      )}
 
       {error && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -140,7 +143,7 @@ export default function FormPerformance() {
         <div className={`space-y-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
           <section className="rounded-xl border bg-white shadow-sm">
             <div className="p-4 pb-2">
-              <h2 className="font-bold">By page</h2>
+              <h2 className="font-bold">All form pages</h2>
               <p className="text-xs text-gray-500">The page each form was filled on. Click a column to sort.</p>
             </div>
             <div className="overflow-x-auto">

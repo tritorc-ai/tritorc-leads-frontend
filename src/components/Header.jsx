@@ -16,8 +16,6 @@ const NAV = [
     { href: "/leads", label: "Leads", roles: ["superadmin", "admin", "editor", "viewer"] },
     { href: "/map", label: "Map", roles: ["superadmin", "admin", "editor", "viewer"] },
     { href: "/analytics", label: "Analytics", roles: ["superadmin", "admin", "editor", "viewer"] },
-    { href: "/forms", label: "Forms", roles: ["superadmin", "admin", "editor", "viewer"] },
-    { href: "/countries", label: "Countries", roles: ["superadmin", "admin", "editor", "viewer"] },
     { href: "/questionnaires", label: "Questionnaires", roles: ["superadmin", "admin", "editor", "viewer"] },
     { href: "/calculator-settings", label: "Calculators", roles: ["superadmin", "admin", "editor"] },
     { href: "/users", label: "Users", roles: ["superadmin", "admin"] },

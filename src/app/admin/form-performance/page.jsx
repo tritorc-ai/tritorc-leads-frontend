@@ -1,12 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import AdminShell from "@/components/admin/AdminShell";
-import FormPerformance from "@/components/admin/FormPerformance";
-
-export default function AdminFormPerformance() {
-  return (
-    <AdminShell>
-      <FormPerformance />
-    </AdminShell>
-  );
+export default function Page() {
+  redirect("/admin/analytics");
 }
