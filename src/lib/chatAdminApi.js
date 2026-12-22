@@ -5,7 +5,10 @@ import { API_BASE } from './api';
 // HR area's: one login never opens another.
 const TOKEN_KEY = 'tritorc_chat_agent_token';
 const USER_KEY = 'tritorc_chat_agent';
-const BASE = `${API_BASE}/api/chat-admin`;
+// NEXT_PUBLIC_CHAT_API_BASE_URL points only the chat area at a different backend (for example a local one) while the
+// rest of the dashboard keeps using NEXT_PUBLIC_API_BASE_URL.
+const CHAT_API_BASE = (process.env.NEXT_PUBLIC_CHAT_API_BASE_URL || API_BASE).replace(/\/+$/, '');
+const BASE = `${CHAT_API_BASE}/api/chat-admin`;
 
 const chat = axios.create({ baseURL: BASE, timeout: 30000 });
 
