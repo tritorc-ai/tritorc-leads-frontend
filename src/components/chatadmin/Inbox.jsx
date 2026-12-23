@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Clock, MessageSquare, PhoneCall, Search } from "lucide-react";
+import { ArrowLeft, Clock, Filter, MessageSquare, PhoneCall, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import chatApi, { errorText } from "@/lib/chatAdminApi";
-import { Badge, Empty, btnGhost } from "@/components/hr/ui";
+import { Badge, Empty, btnGhost, inputCls } from "@/components/hr/ui";
 import { useChatAdmin } from "./ChatAdminShell";
 import Conversation from "./Conversation";
 
@@ -54,6 +54,69 @@ function Row({ r, tone, active, unread, onClick, extra, status }) {
   );
 }
 
+
+// ---- filters -------------------------------------------------------------------------------------------------------
+// The filters apply to whichever list is open. The live lists are small and filtered in the browser; the ended list is
+// filtered by the server (it can hold thousands). They are kept in the page address so a view can be bookmarked or shared.
+const EMPTY_FILTERS = { q: "", lead: "", outcome: "", country: "", agent: "", product: "", from: "", to: "" };
+const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
+const readFilters = () => {
+  if (typeof window === "undefined") return EMPTY_FILTERS;
+  const p = new URLSearchParams(window.location.search);
+  return Object.fromEntries(FILTER_KEYS.map((k) => [k, p.get(k) || ""]));
+};
+const activeCount = (f, ended) => FILTER_KEYS.filter((k) => k !== "q" && f[k] && (ended || (k !== "from" && k !== "to"))).length;
+const matchesLive = (r, f) => {
+  const hay = `${r.visitor_name || ""} ${r.visitor_email || ""} ${r.visitor_company || ""} ${r.lastVisitorMessage || ""} ${r.summary || ""}`.toLowerCase();
+  if (f.q.trim() && !hay.includes(f.q.trim().toLowerCase())) return false;
+  if (f.lead === "yes" && !r.lead_ref) return false;
+  if (f.lead === "no" && r.lead_ref) return false;
+  if (f.outcome === "none" ? r.resolution : f.outcome && r.resolution !== f.outcome) return false;
+  if (f.country && (r.country || "").toLowerCase() !== f.country.toLowerCase()) return false;
+  if (f.product && !(r.product_slug || "").toLowerCase().includes(f.product.trim().toLowerCase())) return false;
+  if (f.agent === "none" ? r.agent_id : f.agent && String(r.agent_id) !== f.agent) return false;
+  return true;
+};
+
+function FilterBar({ f, setF, ended, shown, total, countries, agents }) {
+  const [open, setOpen] = useState(() => activeCount(f, ended) > 0);
+  const n = activeCount(f, ended);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const sel = "w-full rounded-lg border bg-white px-2 py-1.5 text-sm";
+  return (
+    <div className="mb-3">
+      <div className="flex gap-2">
+        <label className="relative block min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
+          <input value={f.q} onChange={set("q")} placeholder="Search name, email, company or message" aria-label="Search chats"
+            className="w-full rounded-lg border bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-gray-400" />
+        </label>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`${btnGhost} shrink-0`}>
+          <Filter className="h-4 w-4" />Filters{n > 0 && <span className="rounded-full bg-[#D6312F] px-1.5 text-xs text-white">{n}</span>}
+        </button>
+      </div>
+      {open && (
+        <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg border bg-white p-2.5 text-xs font-semibold text-gray-600">
+          <label>Lead<select value={f.lead} onChange={set("lead")} className={sel}><option value="">Any</option><option value="yes">Has a lead</option><option value="no">No lead</option></select></label>
+          <label>Assistant outcome<select value={f.outcome} onChange={set("outcome")} className={sel}><option value="">Any</option><option value="resolved">Resolved</option><option value="unresolved">Not resolved</option><option value="none">Not asked</option></select></label>
+          <label>Country<select value={f.country} onChange={set("country")} className={sel}><option value="">Any</option>{countries.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+          <label>Handled by<select value={f.agent} onChange={set("agent")} className={sel}><option value="">Anyone</option><option value="none">Nobody (assistant only)</option>{agents.map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}</select></label>
+          <label className={ended ? "" : "col-span-2"}>Product page<input value={f.product} onChange={set("product")} placeholder="e.g. torque-wrench" className={`${sel} font-normal`} /></label>
+          {ended && <span aria-hidden="true" />}
+          {ended && <label>Ended from<input type="date" value={f.from} onChange={set("from")} className={`${sel} font-normal`} /></label>}
+          {ended && <label>Ended to<input type="date" value={f.to} onChange={set("to")} className={`${sel} font-normal`} /></label>}
+        </div>
+      )}
+      {(n > 0 || f.q) && (
+        <p className="mt-1.5 flex items-center justify-between px-1 text-xs text-gray-500" aria-live="polite">
+          <span>{total == null ? `${shown} ${shown === 1 ? "chat" : "chats"}` : `${shown} of ${total} chats`}</span>
+          <button type="button" onClick={() => setF(EMPTY_FILTERS)} className="inline-flex items-center gap-1 font-semibold text-[#D6312F] hover:underline"><X className="h-3 w-3" />Clear filters</button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Section({ title, count, children }) {
   return (
     <section className="mb-4">
@@ -68,11 +131,20 @@ export default function Inbox() {
   const [selected, setSelected] = useState(null);
   const [seen, setSeen] = useState({});
   const [history, setHistory] = useState(null);
-  const [q, setQ] = useState("");
+  const [f, setFilters] = useState(readFilters);
+  const [agents, setAgents] = useState([]);
   const [tab, setTab] = useState(null); // "ai" | "human"; until the person chooses, the side that needs attention
   const [, tick] = useState(0);
 
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 20000); return () => clearInterval(t); }, []);
+  const setF = (next) => {
+    setFilters(next);
+    const p = new URLSearchParams(window.location.search);
+    for (const k of FILTER_KEYS) { if (next[k]) p.set(k, next[k]); else p.delete(k); }
+    const qs = p.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  };
+  useEffect(() => { chatApi.get("/agents").then((r) => setAgents(r.data.agents || [])).catch(() => {}); }, []);
   useEffect(() => { setOpenSession(selected); return () => setOpenSession(null); }, [selected, setOpenSession]);
 
   const markSeen = (id) => setSeen((s) => ({ ...s, [id]: new Date().toISOString() }));
@@ -80,11 +152,12 @@ export default function Inbox() {
   const supervisor = agent?.role === "supervisor";
 
   // One list, most urgent first: visitors waiting for a person, then chats with a person, then the assistant's chats.
-  const items = [
+  const allItems = [
     ...queue.waiting.map((r) => ({ ...r, tone: "needs" })),
     ...queue.active.map((r) => ({ ...r, tone: "person" })),
     ...(queue.bot || []).map((r) => ({ ...r, tone: "ai" })),
   ];
+  const items = allItems.filter((r) => matchesLive(r, f));
   const counts = { needs: queue.waiting.length, person: queue.active.length, ai: (queue.bot || []).length, callbacks: queue.callbacks.length };
   // Ended chats come from their own list; reloaded while that side is open and as the search changes.
   const endedOpen = tab === "ended";
@@ -92,17 +165,19 @@ export default function Inbox() {
     if (!endedOpen) return undefined;
     let live = true;
     const load = async () => {
-      try { const { data } = await chatApi.get("/history", { params: q.trim() ? { q: q.trim() } : {} }); if (live) setHistory(data.chats); }
+      try { const params = Object.fromEntries(FILTER_KEYS.filter((k) => f[k].trim()).map((k) => [k, f[k].trim()])); const { data } = await chatApi.get("/history", { params }); if (live) setHistory(data.chats); }
       catch (e) { if (live) { setHistory([]); toast.error(errorText(e)); } }
     };
-    const t = setTimeout(load, q ? 300 : 0);
+    const t = setTimeout(load, f.q ? 300 : 0);
     const poll = setInterval(load, 20000);
     return () => { live = false; clearTimeout(t); clearInterval(poll); };
-  }, [endedOpen, q, queue.waiting.length, queue.active.length, (queue.bot || []).length]);
+  }, [endedOpen, JSON.stringify(f), queue.waiting.length, queue.active.length, (queue.bot || []).length]);
 
   const humanCount = counts.needs + counts.person + counts.callbacks;
   const side = tab || (humanCount > 0 ? "human" : "ai");
   const endedBadge = history ? history.length : "·";
+  const countries = [...new Set([...allItems, ...(history || [])].map((r) => r.country).filter(Boolean))].sort();
+  const liveTotal = allItems.filter((r) => (side === "ai" ? r.tone === "ai" : r.tone !== "ai")).length;
   const aiItems = items.filter((r) => r.tone === "ai");
   const needsItems = items.filter((r) => r.tone === "needs");
   const personItems = items.filter((r) => r.tone === "person");
@@ -133,14 +208,10 @@ export default function Inbox() {
 
       {side === "ended" ? (
         <div className="mb-4">
-          <label className="relative mb-2 block">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or company" aria-label="Search ended chats"
-              className="w-full rounded-lg border bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-gray-400" />
-          </label>
+          <FilterBar f={f} setF={setF} ended shown={(history || []).length} total={null} countries={countries} agents={agents} />
           <div className="space-y-1.5">
             {history === null && <p className="px-1 text-xs text-gray-400">Loading…</p>}
-            {history && history.length === 0 && <p className="px-1 text-xs text-gray-400">{q ? "No ended chat matches." : "No ended chats yet."}</p>}
+            {history && history.length === 0 && <p className="px-1 text-xs text-gray-400">{f.q || activeCount(f, true) ? "No ended chat matches." : "No ended chats yet."}</p>}
             {(history || []).map((r) => (
               <Row key={`ended-${r.sessionId}`} r={r} tone="ended" status={r.endedBy === "visitor" ? "Visitor ended" : r.endedBy === "agent" ? "Agent ended" : "Ended"}
                 active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
@@ -150,7 +221,8 @@ export default function Inbox() {
         </div>
       ) : side === "ai" ? (
         <div className="mb-4 space-y-1.5">
-          {aiItems.length === 0 && <p className="px-1 text-xs text-gray-400">No visitor is chatting with the assistant right now.</p>}
+          <FilterBar f={f} setF={setF} shown={aiItems.length} total={liveTotal} countries={countries} agents={agents} />
+          {aiItems.length === 0 && <p className="px-1 text-xs text-gray-400">{f.q || activeCount(f) ? "No chat matches." : "No visitor is chatting with the assistant right now."}</p>}
           {aiItems.map((r) => (
             <Row key={`ai-${r.sessionId}`} r={r} tone="ai" active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
               extra={<span className="flex shrink-0 items-center gap-1"><Clock className="h-3 w-3" />{waitText(r.last_message_at)} ago</span>} />
@@ -158,6 +230,7 @@ export default function Inbox() {
         </div>
       ) : (
         <>
+          <FilterBar f={f} setF={setF} shown={needsItems.length + personItems.length} total={liveTotal} countries={countries} agents={agents} />
           <Section title="Needs a person" count={needsItems.length}>
             {needsItems.length === 0 && <p className="px-1 text-xs text-gray-400">No one is waiting.</p>}
             {needsItems.map((r) => (
