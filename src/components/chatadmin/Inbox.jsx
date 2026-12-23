@@ -17,23 +17,36 @@ export function waitText(from, now = Date.now()) {
 const firstLine = (r) => r.visitor_name || r.visitor_email || (r.summary || "").split("\n").find((l) => l.startsWith("Said:"))?.slice(6) || "Website visitor";
 const pagePath = (url) => { try { return new URL(url).pathname; } catch { return url || ""; } };
 
-function Row({ r, active, unread, onClick, extra }) {
+// The colours mean the same everywhere in the inbox: red = a visitor is waiting for a person, green = a person is in the
+// chat, blue = the assistant is handling it, purple = a call-back was requested.
+export const TONES = {
+  needs: { label: "Needs a person", bar: "border-l-red-600", card: "bg-red-50 border-red-200 hover:bg-red-100", pill: "bg-red-600 text-white", chip: "bg-red-600", ring: "ring-red-300" },
+  person: { label: "With a person", bar: "border-l-green-600", card: "bg-green-50 border-green-200 hover:bg-green-100", pill: "bg-green-600 text-white", chip: "bg-green-600", ring: "ring-green-300" },
+  ai: { label: "With the assistant", bar: "border-l-blue-500", card: "bg-blue-50 border-blue-200 hover:bg-blue-100", pill: "bg-blue-500 text-white", chip: "bg-blue-500", ring: "ring-blue-300" },
+  callback: { label: "Call-back", bar: "border-l-purple-600", card: "bg-purple-50 border-purple-200", pill: "bg-purple-600 text-white", chip: "bg-purple-600", ring: "ring-purple-300" },
+};
+
+function Row({ r, tone, active, unread, onClick, extra, status }) {
+  const t = TONES[tone];
   return (
     <button type="button" onClick={onClick} aria-current={active ? "true" : undefined}
-      className={`block w-full rounded-lg border px-3 py-2 text-left text-sm ${active ? "border-[#D6312F] bg-red-50" : "bg-white hover:bg-gray-50"}`}>
+      className={`block w-full rounded-lg border border-l-4 ${t.bar} px-3 py-2 text-left text-sm transition ${t.card} ${active ? `ring-2 ${t.ring}` : ""}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-semibold">{firstLine(r)}</span>
-        {unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D6312F]" aria-label="New messages" />}
+        <span className="flex shrink-0 items-center gap-1.5">
+          {unread && <span className="h-2.5 w-2.5 rounded-full bg-[#D6312F]" aria-label="New messages" />}
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${t.pill} ${tone === "needs" ? "animate-pulse" : ""}`}>{status || t.label}</span>
+        </span>
       </div>
-      <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-gray-500">
+      <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-gray-600">
         <span className="truncate">{[r.visitor_company, r.visitor_name ? r.visitor_email : null].filter(Boolean).join(" · ") || pagePath(r.page_url) || "—"}</span>
         {extra}
       </div>
-      {r.lastVisitorMessage && <p className="mt-1 line-clamp-2 break-words text-xs text-gray-600">&ldquo;{r.lastVisitorMessage}&rdquo;</p>}
+      {r.lastVisitorMessage && <p className="mt-1 line-clamp-2 break-words text-xs text-gray-700">&ldquo;{r.lastVisitorMessage}&rdquo;</p>}
       {(r.resolution === "unresolved" || r.lead_ref) && (
         <div className="mt-1 flex flex-wrap gap-1 text-[11px] font-semibold">
           {r.resolution === "unresolved" && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Not resolved by the assistant</span>}
-          {r.lead_ref && <span className="rounded bg-green-100 px-1.5 py-0.5 text-green-800">Lead {r.lead_ref}</span>}
+          {r.lead_ref && <span className="rounded bg-white px-1.5 py-0.5 text-green-800 ring-1 ring-green-300">Lead {r.lead_ref}</span>}
         </div>
       )}
     </button>
@@ -53,6 +66,7 @@ export default function Inbox() {
   const { queue, loaded, agent, setOpenSession, refresh } = useChatAdmin();
   const [selected, setSelected] = useState(null);
   const [seen, setSeen] = useState({});
+  const [filter, setFilter] = useState("all");
   const [, tick] = useState(0);
 
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 20000); return () => clearInterval(t); }, []);
@@ -61,6 +75,15 @@ export default function Inbox() {
   const markSeen = (id) => setSeen((s) => ({ ...s, [id]: new Date().toISOString() }));
   const unread = (r) => r.sessionId !== selected && (!seen[r.sessionId] ? r.accepted_at && r.last_message_at > r.accepted_at : r.last_message_at > seen[r.sessionId]);
   const supervisor = agent?.role === "supervisor";
+
+  // One list, most urgent first: visitors waiting for a person, then chats with a person, then the assistant's chats.
+  const items = [
+    ...queue.waiting.map((r) => ({ ...r, tone: "needs" })),
+    ...queue.active.map((r) => ({ ...r, tone: "person" })),
+    ...(queue.bot || []).map((r) => ({ ...r, tone: "ai" })),
+  ];
+  const counts = { needs: queue.waiting.length, person: queue.active.length, ai: (queue.bot || []).length };
+  const shown = filter === "all" ? items : items.filter((r) => r.tone === filter);
 
   const doneCallback = async (c) => {
     try { await chatApi.post(`/callbacks/${c.handoffId}/done`); toast.success("Call-back marked as done"); refresh(); } catch (e) { toast.error(errorText(e)); }
@@ -73,31 +96,31 @@ export default function Inbox() {
           {queue.available.open ? "Nobody is online for your team, so visitors are offered a call-back request. Set yourself Online to take chats." : "It is outside the opening hours, so visitors are offered a call-back request."}
         </p>
       )}
-      <Section title="Waiting" count={queue.waiting.length}>
-        {queue.waiting.length === 0 && <p className="px-1 text-xs text-gray-400">No one is waiting.</p>}
-        {queue.waiting.map((r) => (
-          <Row key={r.handoffId} r={r} active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
-            extra={<span className="flex shrink-0 items-center gap-1 font-semibold text-[#D6312F]"><Clock className="h-3 w-3" />{waitText(r.requested_at)}</span>} />
+      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter chats">
+        {[["all", "All", null, items.length + queue.callbacks.length], ["needs", TONES.needs.label, "needs", counts.needs], ["person", TONES.person.label, "person", counts.person], ["ai", "Assistant", "ai", counts.ai], ["callback", "Call-backs", "callback", queue.callbacks.length]].map(([id, label, tone, n]) => (
+          <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)}
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${filter === id ? "border-gray-800 bg-gray-800 text-white" : "bg-white text-gray-700 hover:bg-gray-50"}`}>
+            {tone && <span className={`h-2 w-2 rounded-full ${TONES[tone].chip}`} />}{label}<span className={filter === id ? "text-gray-300" : "text-gray-500"}>{n}</span>
+          </button>
         ))}
-      </Section>
-      <Section title={supervisor ? "Active chats" : "My chats"} count={queue.active.length}>
-        {queue.active.length === 0 && <p className="px-1 text-xs text-gray-400">No open chats.</p>}
-        {queue.active.map((r) => (
-          <Row key={r.handoffId} r={r} active={selected === r.sessionId} unread={unread(r)} onClick={() => { setSelected(r.sessionId); }}
-            extra={supervisor && r.agent_id !== agent?.id ? <span className="shrink-0">{r.agentName}</span> : null} />
-        ))}
-      </Section>
-      <Section title="With the assistant" count={(queue.bot || []).length}>
-        {(queue.bot || []).length === 0 && <p className="px-1 text-xs text-gray-400">No visitor is chatting with the assistant right now.</p>}
-        {(queue.bot || []).map((r) => (
-          <Row key={r.sessionId} r={r} active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
-            extra={<span className="flex shrink-0 items-center gap-1"><Clock className="h-3 w-3" />{waitText(r.last_message_at)} ago</span>} />
-        ))}
-      </Section>
-      <Section title="Call-backs" count={queue.callbacks.length}>
+      </div>
+      {filter !== "callback" && (
+        <div className="mb-4 space-y-1.5">
+          {shown.length === 0 && <p className="px-1 text-xs text-gray-400">{filter === "all" ? "No chats right now." : "No chats in this group."}</p>}
+          {shown.map((r) => (
+            <Row key={`${r.tone}-${r.sessionId}`} r={r} tone={r.tone} active={selected === r.sessionId} unread={r.tone === "person" && unread(r)} onClick={() => setSelected(r.sessionId)}
+              extra={r.tone === "needs"
+                ? <span className="flex shrink-0 items-center gap-1 font-semibold text-red-700"><Clock className="h-3 w-3" />waiting {waitText(r.requested_at)}</span>
+                : r.tone === "person"
+                  ? <span className="shrink-0 font-medium text-green-800">{r.agentName || ""}</span>
+                  : <span className="flex shrink-0 items-center gap-1"><Clock className="h-3 w-3" />{waitText(r.last_message_at)} ago</span>} />
+          ))}
+        </div>
+      )}
+      {(filter === "all" || filter === "callback") && <Section title="Call-backs" count={queue.callbacks.length}>
         {queue.callbacks.length === 0 && <p className="px-1 text-xs text-gray-400">No call-back requests.</p>}
         {queue.callbacks.map((c) => (
-          <div key={c.handoffId} className="rounded-lg border bg-white p-3 text-sm">
+          <div key={c.handoffId} className="rounded-lg border border-l-4 border-purple-200 border-l-purple-600 bg-purple-50 p-3 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold">{c.callback.name}</span>
               <Badge tone="amber">{c.callback.ref}</Badge>
@@ -113,13 +136,13 @@ export default function Inbox() {
             </div>
           </div>
         ))}
-      </Section>
+      </Section>}
     </div>
   );
 
   if (!loaded) return <div className="h-64 animate-pulse rounded-xl bg-gray-100" />;
   return (
-    <div className="grid h-[calc(100dvh-11.5rem)] gap-4 lg:h-[calc(100dvh-9.5rem)] lg:grid-cols-[320px_minmax(0,1fr)]">
+    <div className="grid h-[calc(100dvh-11.5rem)] gap-4 lg:h-[calc(100dvh-9.5rem)] lg:grid-cols-[370px_minmax(0,1fr)]">
       <div className={`${selected ? "hidden lg:block" : ""} min-h-0`}>{list}</div>
       <div className={`${selected ? "" : "hidden lg:flex"} min-h-0 flex-col`}>
         {selected ? (

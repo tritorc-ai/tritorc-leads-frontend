@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import chatApi, { errorText } from "@/lib/chatAdminApi";
 import { Badge, Card, Modal, btnGhost, btnPrimary, fmtDateTime, inputCls } from "@/components/hr/ui";
 import { useChatAdmin } from "./ChatAdminShell";
+import RichText, { siteHref } from "./RichText";
 
 const time = (v) => (v ? new Date(v).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
 const DOT = { online: "bg-green-500", away: "bg-amber-500", offline: "bg-gray-400" };
@@ -20,7 +21,23 @@ function Bubble({ m }) {
   return (
     <div className={`flex flex-col ${visitor || bot ? "items-start" : "items-end"}`}>
       <span className="mb-0.5 text-xs text-gray-500">{label} · {time(m.at)}</span>
-      <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm ${cls}`}>{m.body}</div>
+      {bot
+        ? <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${cls}`}><RichText text={m.body} /></div>
+        : <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm ${cls}`}>{m.body}</div>}
+      {bot && Array.isArray(m.meta?.cards) && m.meta.cards.length > 0 && (
+        <div className="mt-1.5 flex max-w-[85%] flex-wrap gap-2">
+          {m.meta.cards.slice(0, 3).map((c) => {
+            const href = siteHref(c.url);
+            return (
+              <a key={c.url} href={href || undefined} target="_blank" rel="noopener noreferrer" className="flex w-40 items-center gap-2 rounded-lg border border-blue-200 bg-white p-1.5 text-xs text-gray-800 hover:bg-blue-50">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {c.image && <img src={c.image} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded bg-gray-50 object-contain" />}
+                <span className="line-clamp-2 font-semibold leading-snug">{c.title}</span>
+              </a>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
