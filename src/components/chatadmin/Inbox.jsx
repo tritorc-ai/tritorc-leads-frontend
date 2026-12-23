@@ -66,7 +66,7 @@ export default function Inbox() {
   const { queue, loaded, agent, setOpenSession, refresh } = useChatAdmin();
   const [selected, setSelected] = useState(null);
   const [seen, setSeen] = useState({});
-  const [filter, setFilter] = useState("all");
+  const [tab, setTab] = useState(null); // "ai" | "human"; until the person chooses, the side that needs attention
   const [, tick] = useState(0);
 
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 20000); return () => clearInterval(t); }, []);
@@ -82,8 +82,12 @@ export default function Inbox() {
     ...queue.active.map((r) => ({ ...r, tone: "person" })),
     ...(queue.bot || []).map((r) => ({ ...r, tone: "ai" })),
   ];
-  const counts = { needs: queue.waiting.length, person: queue.active.length, ai: (queue.bot || []).length };
-  const shown = filter === "all" ? items : items.filter((r) => r.tone === filter);
+  const counts = { needs: queue.waiting.length, person: queue.active.length, ai: (queue.bot || []).length, callbacks: queue.callbacks.length };
+  const humanCount = counts.needs + counts.person + counts.callbacks;
+  const side = tab || (humanCount > 0 ? "human" : "ai");
+  const aiItems = items.filter((r) => r.tone === "ai");
+  const needsItems = items.filter((r) => r.tone === "needs");
+  const personItems = items.filter((r) => r.tone === "person");
 
   const doneCallback = async (c) => {
     try { await chatApi.post(`/callbacks/${c.handoffId}/done`); toast.success("Call-back marked as done"); refresh(); } catch (e) { toast.error(errorText(e)); }
@@ -96,28 +100,46 @@ export default function Inbox() {
           {queue.available.open ? "Nobody is online for your team, so visitors are offered a call-back request. Set yourself Online to take chats." : "It is outside the opening hours, so visitors are offered a call-back request."}
         </p>
       )}
-      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter chats">
-        {[["all", "All", null, items.length + queue.callbacks.length], ["needs", TONES.needs.label, "needs", counts.needs], ["person", TONES.person.label, "person", counts.person], ["ai", "Assistant", "ai", counts.ai], ["callback", "Call-backs", "callback", queue.callbacks.length]].map(([id, label, tone, n]) => (
-          <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)}
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${filter === id ? "border-gray-800 bg-gray-800 text-white" : "bg-white text-gray-700 hover:bg-gray-50"}`}>
-            {tone && <span className={`h-2 w-2 rounded-full ${TONES[tone].chip}`} />}{label}<span className={filter === id ? "text-gray-300" : "text-gray-500"}>{n}</span>
+      {/* The sliding switch: the assistant's chats on the left, everything that needs or has a person on the right. */}
+      <div role="tablist" aria-label="Chats with the assistant or with a person" className="relative mb-4 grid grid-cols-2 rounded-full bg-gray-200 p-1 text-sm font-semibold">
+        <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full shadow transition-all duration-300 ease-out ${side === "ai" ? "translate-x-0 bg-blue-500" : `translate-x-full ${counts.needs > 0 ? "bg-red-600" : "bg-green-600"}`}`} />
+        {[["ai", "Assistant", counts.ai], ["human", "Human", humanCount]].map(([id, label, n]) => (
+          <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setTab(id)}
+            className={`relative z-10 flex items-center justify-center gap-2 rounded-full px-3 py-1.5 transition-colors duration-300 ${side === id ? "text-white" : "text-gray-600 hover:text-gray-900"}`}>
+            {id === "human" && counts.needs > 0 && side !== "human" && <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" aria-label="Someone is waiting" />}
+            {label}
+            <span className={`rounded-full px-1.5 text-xs ${side === id ? "bg-white/25" : "bg-white text-gray-700"}`}>{n}</span>
           </button>
         ))}
       </div>
-      {filter !== "callback" && (
+
+      {side === "ai" ? (
         <div className="mb-4 space-y-1.5">
-          {shown.length === 0 && <p className="px-1 text-xs text-gray-400">{filter === "all" ? "No chats right now." : "No chats in this group."}</p>}
-          {shown.map((r) => (
-            <Row key={`${r.tone}-${r.sessionId}`} r={r} tone={r.tone} active={selected === r.sessionId} unread={r.tone === "person" && unread(r)} onClick={() => setSelected(r.sessionId)}
-              extra={r.tone === "needs"
-                ? <span className="flex shrink-0 items-center gap-1 font-semibold text-red-700"><Clock className="h-3 w-3" />waiting {waitText(r.requested_at)}</span>
-                : r.tone === "person"
-                  ? <span className="shrink-0 font-medium text-green-800">{r.agentName || ""}</span>
-                  : <span className="flex shrink-0 items-center gap-1"><Clock className="h-3 w-3" />{waitText(r.last_message_at)} ago</span>} />
+          {aiItems.length === 0 && <p className="px-1 text-xs text-gray-400">No visitor is chatting with the assistant right now.</p>}
+          {aiItems.map((r) => (
+            <Row key={`ai-${r.sessionId}`} r={r} tone="ai" active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
+              extra={<span className="flex shrink-0 items-center gap-1"><Clock className="h-3 w-3" />{waitText(r.last_message_at)} ago</span>} />
           ))}
         </div>
+      ) : (
+        <>
+          <Section title="Needs a person" count={needsItems.length}>
+            {needsItems.length === 0 && <p className="px-1 text-xs text-gray-400">No one is waiting.</p>}
+            {needsItems.map((r) => (
+              <Row key={`needs-${r.sessionId}`} r={r} tone="needs" active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
+                extra={<span className="flex shrink-0 items-center gap-1 font-semibold text-red-700"><Clock className="h-3 w-3" />waiting {waitText(r.requested_at)}</span>} />
+            ))}
+          </Section>
+          <Section title={supervisor ? "With a person" : "My chats"} count={personItems.length}>
+            {personItems.length === 0 && <p className="px-1 text-xs text-gray-400">No chats with a person.</p>}
+            {personItems.map((r) => (
+              <Row key={`person-${r.sessionId}`} r={r} tone="person" active={selected === r.sessionId} unread={unread(r)} onClick={() => setSelected(r.sessionId)}
+                extra={<span className="shrink-0 font-medium text-green-800">{r.agentName || ""}</span>} />
+            ))}
+          </Section>
+        </>
       )}
-      {(filter === "all" || filter === "callback") && <Section title="Call-backs" count={queue.callbacks.length}>
+      {side === "human" && <Section title="Call-backs" count={queue.callbacks.length}>
         {queue.callbacks.length === 0 && <p className="px-1 text-xs text-gray-400">No call-back requests.</p>}
         {queue.callbacks.map((c) => (
           <div key={c.handoffId} className="rounded-lg border border-l-4 border-purple-200 border-l-purple-600 bg-purple-50 p-3 text-sm">
