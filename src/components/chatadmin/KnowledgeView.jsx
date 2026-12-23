@@ -52,6 +52,7 @@ function TrySearch() {
 }
 
 // ---- unanswered questions ------------------------------------------------------------------------------------------
+const REASONS = { no_results: "nothing found in the knowledge base", refused: "declined by the assistant", thumbs_down: "visitor marked the answer not helpful", unresolved: "visitor said it was not resolved", agent_answer: "answered by one of our agents" };
 function Unanswered({ supervisor, onWrite, refreshKey }) {
   const [rows, setRows] = useState(null);
   const load = useCallback(() => chatApi.get("/kb/unanswered").then((r) => setRows(r.data.questions)).catch((e) => toast.error(errorText(e))), []);
@@ -60,13 +61,17 @@ function Unanswered({ supervisor, onWrite, refreshKey }) {
     try { await chatApi.post(`/kb/unanswered/${r.id}/dismiss`, { ids: r.ids }); load(); } catch (e) { toast.error(errorText(e)); }
   };
   return (
-    <Card title={`Questions the assistant could not answer${rows && rows.length ? ` (${rows.length})` : ""}`}>
+    <Card title={`Questions to review: not answered, not helpful or answered by a person${rows && rows.length ? ` (${rows.length})` : ""}`}>
       {rows === null ? <div className="h-16 animate-pulse rounded-lg bg-gray-100" /> : rows.length === 0 ? <Empty>Nothing waiting. Questions the assistant cannot answer appear here so you can write the answer.</Empty> : (
         <ul className="divide-y">
           {rows.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-              <div className="min-w-0"><p className="font-semibold">{r.question}</p><p className="text-xs text-gray-500">{r.count > 1 ? `Asked ${r.count} times · ` : ""}last {fmtDateTime(r.lastAsked)}{r.reason === "refused" ? " · declined by the assistant" : ""}</p></div>
-              {supervisor && <div className="flex gap-1"><button className={btnGhost} onClick={() => onWrite({ kind: "faq", question: r.question, fromUnanswered: r.id })}><Pencil className="h-4 w-4" />Write the answer</button><button className={btnGhost} onClick={() => dismiss(r)}>Dismiss</button></div>}
+            <li key={r.id} className="py-2.5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0"><p className="font-semibold">{r.question}</p><p className="text-xs text-gray-500">{r.count > 1 ? `Asked ${r.count} times · ` : ""}last {fmtDateTime(r.lastAsked)} · {REASONS[r.reason] || "no answer found"}</p></div>
+                {supervisor && <div className="flex gap-1"><button className={btnGhost} onClick={() => onWrite({ kind: "faq", question: r.question, body: r.suggestedAnswer || "", fromUnanswered: r.id })}><Pencil className="h-4 w-4" />{r.suggestedAnswer ? "Review and publish" : "Write the answer"}</button><button className={btnGhost} onClick={() => dismiss(r)}>Dismiss</button></div>}
+              </div>
+              {r.botAnswer && <p className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-gray-600"><span className="font-semibold text-red-700">The assistant said: </span>{r.botAnswer.slice(0, 280)}{r.botAnswer.length > 280 ? "…" : ""}</p>}
+              {r.suggestedAnswer && <p className="mt-1 rounded bg-green-50 px-2 py-1 text-xs text-gray-700"><span className="font-semibold text-green-700">{r.suggestionSource === "agent" ? "Our agent answered: " : "Suggested answer: "}</span>{r.suggestedAnswer.slice(0, 280)}{r.suggestedAnswer.length > 280 ? "…" : ""}</p>}
             </li>
           ))}
         </ul>
