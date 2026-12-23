@@ -45,7 +45,7 @@ function beep() {
 function Shell({ children, initial, onLogout }) {
   const pathname = usePathname();
   const [agent, setAgent] = useState(initial);
-  const [queue, setQueue] = useState({ waiting: [], active: [], callbacks: [], available: null });
+  const [queue, setQueue] = useState({ waiting: [], active: [], bot: [], callbacks: [], available: null });
   const [connected, setConnected] = useState(false);
   const [alertsOn, setAlertsOn] = useState(() => (typeof window !== "undefined" ? localStorage.getItem("tritorc_chat_alerts") !== "off" : true));
   const [loaded, setLoaded] = useState(false);

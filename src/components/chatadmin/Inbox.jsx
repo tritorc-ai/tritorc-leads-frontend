@@ -29,6 +29,7 @@ function Row({ r, active, unread, onClick, extra }) {
         <span className="truncate">{[r.visitor_company, r.visitor_name ? r.visitor_email : null].filter(Boolean).join(" · ") || pagePath(r.page_url) || "—"}</span>
         {extra}
       </div>
+      {r.lastVisitorMessage && <p className="mt-1 line-clamp-2 break-words text-xs text-gray-600">&ldquo;{r.lastVisitorMessage}&rdquo;</p>}
       {(r.resolution === "unresolved" || r.lead_ref) && (
         <div className="mt-1 flex flex-wrap gap-1 text-[11px] font-semibold">
           {r.resolution === "unresolved" && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Not resolved by the assistant</span>}
@@ -84,6 +85,13 @@ export default function Inbox() {
         {queue.active.map((r) => (
           <Row key={r.handoffId} r={r} active={selected === r.sessionId} unread={unread(r)} onClick={() => { setSelected(r.sessionId); }}
             extra={supervisor && r.agent_id !== agent?.id ? <span className="shrink-0">{r.agentName}</span> : null} />
+        ))}
+      </Section>
+      <Section title="With the assistant" count={(queue.bot || []).length}>
+        {(queue.bot || []).length === 0 && <p className="px-1 text-xs text-gray-400">No visitor is chatting with the assistant right now.</p>}
+        {(queue.bot || []).map((r) => (
+          <Row key={r.sessionId} r={r} active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
+            extra={<span className="flex shrink-0 items-center gap-1"><Clock className="h-3 w-3" />{waitText(r.last_message_at)} ago</span>} />
         ))}
       </Section>
       <Section title="Call-backs" count={queue.callbacks.length}>
