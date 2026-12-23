@@ -14,6 +14,10 @@ const configured = () => (process.env.NEXT_PUBLIC_CHAT_API_BASE_URL || API_BASE)
 const origin = () => (configured() === 'auto' && typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:4200` : configured());
 const base = () => `${origin()}/api/chat-admin`;
 
+// True when the chat area is pointed at a different backend than the dashboard (local testing). Then a 401 from the chat
+// backend only means it does not know this dashboard login; the dashboard login itself is still good.
+export const chatUsesOwnBackend = () => origin() !== API_BASE.replace(/\/+$/, '');
+
 const chat = axios.create({ timeout: 30000 });
 
 chat.interceptors.request.use((config) => {

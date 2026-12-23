@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, BellOff, Loader2 } from "lucide-react";
-import chatApi, { chatLogout, chatSso, endDashboardSession, errorText, openAgentStream, storeAgent } from "@/lib/chatAdminApi";
+import chatApi, { chatLogout, chatSso, chatUsesOwnBackend, endDashboardSession, errorText, openAgentStream, storeAgent } from "@/lib/chatAdminApi";
 
 const Ctx = createContext(null);
 export const useChatAdmin = () => useContext(Ctx);
@@ -189,8 +189,8 @@ export default function ChatAdminShell({ children }) {
     } catch (err) {
       chatLogout();
       // The dashboard login itself has lapsed: hand back to the dashboard's own login screen.
-      if (err?.response?.status === 401) { endDashboardSession(); return; }
-      setState({ status: "error", error: errorText(err), denied: err?.response?.status === 403 });
+      if (err?.response?.status === 401 && !chatUsesOwnBackend()) { endDashboardSession(); return; }
+      setState({ status: "error", error: err?.response?.status === 401 ? "The chat server does not accept this dashboard login (it is a different server from the dashboard's)." : errorText(err), denied: err?.response?.status === 403 });
     }
   }, []);
 
