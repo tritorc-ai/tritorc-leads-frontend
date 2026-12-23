@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Clock, MessageSquare, PhoneCall } from "lucide-react";
+import { ArrowLeft, Clock, MessageSquare, PhoneCall, Search } from "lucide-react";
 import { toast } from "sonner";
 import chatApi, { errorText } from "@/lib/chatAdminApi";
 import { Badge, Empty, btnGhost } from "@/components/hr/ui";
@@ -23,6 +23,7 @@ export const TONES = {
   needs: { label: "Needs a person", bar: "border-l-red-600", card: "bg-red-50 border-red-200 hover:bg-red-100", pill: "bg-red-600 text-white", chip: "bg-red-600", ring: "ring-red-300" },
   person: { label: "With a person", bar: "border-l-green-600", card: "bg-green-50 border-green-200 hover:bg-green-100", pill: "bg-green-600 text-white", chip: "bg-green-600", ring: "ring-green-300" },
   ai: { label: "With the assistant", bar: "border-l-blue-500", card: "bg-blue-50 border-blue-200 hover:bg-blue-100", pill: "bg-blue-500 text-white", chip: "bg-blue-500", ring: "ring-blue-300" },
+  ended: { label: "Ended", bar: "border-l-gray-400", card: "bg-gray-50 border-gray-200 hover:bg-gray-100", pill: "bg-gray-500 text-white", chip: "bg-gray-500", ring: "ring-gray-300" },
   callback: { label: "Call-back", bar: "border-l-purple-600", card: "bg-purple-50 border-purple-200", pill: "bg-purple-600 text-white", chip: "bg-purple-600", ring: "ring-purple-300" },
 };
 
@@ -66,6 +67,8 @@ export default function Inbox() {
   const { queue, loaded, agent, setOpenSession, refresh } = useChatAdmin();
   const [selected, setSelected] = useState(null);
   const [seen, setSeen] = useState({});
+  const [history, setHistory] = useState(null);
+  const [q, setQ] = useState("");
   const [tab, setTab] = useState(null); // "ai" | "human"; until the person chooses, the side that needs attention
   const [, tick] = useState(0);
 
@@ -83,8 +86,23 @@ export default function Inbox() {
     ...(queue.bot || []).map((r) => ({ ...r, tone: "ai" })),
   ];
   const counts = { needs: queue.waiting.length, person: queue.active.length, ai: (queue.bot || []).length, callbacks: queue.callbacks.length };
+  // Ended chats come from their own list; reloaded while that side is open and as the search changes.
+  const endedOpen = tab === "ended";
+  useEffect(() => {
+    if (!endedOpen) return undefined;
+    let live = true;
+    const load = async () => {
+      try { const { data } = await chatApi.get("/history", { params: q.trim() ? { q: q.trim() } : {} }); if (live) setHistory(data.chats); }
+      catch (e) { if (live) { setHistory([]); toast.error(errorText(e)); } }
+    };
+    const t = setTimeout(load, q ? 300 : 0);
+    const poll = setInterval(load, 20000);
+    return () => { live = false; clearTimeout(t); clearInterval(poll); };
+  }, [endedOpen, q, queue.waiting.length, queue.active.length, (queue.bot || []).length]);
+
   const humanCount = counts.needs + counts.person + counts.callbacks;
   const side = tab || (humanCount > 0 ? "human" : "ai");
+  const endedBadge = history ? history.length : "·";
   const aiItems = items.filter((r) => r.tone === "ai");
   const needsItems = items.filter((r) => r.tone === "needs");
   const personItems = items.filter((r) => r.tone === "person");
@@ -101,9 +119,9 @@ export default function Inbox() {
         </p>
       )}
       {/* The sliding switch: the assistant's chats on the left, everything that needs or has a person on the right. */}
-      <div role="tablist" aria-label="Chats with the assistant or with a person" className="relative mb-4 grid grid-cols-2 rounded-full bg-gray-200 p-1 text-sm font-semibold">
-        <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full shadow transition-all duration-300 ease-out ${side === "ai" ? "translate-x-0 bg-blue-500" : `translate-x-full ${counts.needs > 0 ? "bg-red-600" : "bg-green-600"}`}`} />
-        {[["ai", "Assistant", counts.ai], ["human", "Human", humanCount]].map(([id, label, n]) => (
+      <div role="tablist" aria-label="Chats with the assistant or with a person" className="relative mb-4 grid grid-cols-3 rounded-full bg-gray-200 p-1 text-sm font-semibold">
+        <span aria-hidden="true" style={{ width: "calc(33.333% - 2.67px)", transform: `translateX(${{ ai: 0, human: 100, ended: 200 }[side]}%)` }} className={`absolute inset-y-1 left-1 rounded-full shadow transition-all duration-300 ease-out ${side === "ai" ? "bg-blue-500" : side === "ended" ? "bg-gray-600" : counts.needs > 0 ? "bg-red-600" : "bg-green-600"}`} />
+        {[["ai", "Assistant", counts.ai], ["human", "Human", humanCount], ["ended", "Ended", endedBadge]].map(([id, label, n]) => (
           <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setTab(id)}
             className={`relative z-10 flex items-center justify-center gap-2 rounded-full px-3 py-1.5 transition-colors duration-300 ${side === id ? "text-white" : "text-gray-600 hover:text-gray-900"}`}>
             {id === "human" && counts.needs > 0 && side !== "human" && <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" aria-label="Someone is waiting" />}
@@ -113,7 +131,24 @@ export default function Inbox() {
         ))}
       </div>
 
-      {side === "ai" ? (
+      {side === "ended" ? (
+        <div className="mb-4">
+          <label className="relative mb-2 block">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or company" aria-label="Search ended chats"
+              className="w-full rounded-lg border bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-gray-400" />
+          </label>
+          <div className="space-y-1.5">
+            {history === null && <p className="px-1 text-xs text-gray-400">Loading…</p>}
+            {history && history.length === 0 && <p className="px-1 text-xs text-gray-400">{q ? "No ended chat matches." : "No ended chats yet."}</p>}
+            {(history || []).map((r) => (
+              <Row key={`ended-${r.sessionId}`} r={r} tone="ended" status={r.endedBy === "visitor" ? "Visitor ended" : r.endedBy === "agent" ? "Agent ended" : "Ended"}
+                active={selected === r.sessionId} onClick={() => setSelected(r.sessionId)}
+                extra={<span className="flex shrink-0 items-center gap-1"><Clock className="h-3 w-3" />{waitText(r.closed_at)} ago{r.handledBy ? ` · ${r.handledBy}` : ""}</span>} />
+            ))}
+          </div>
+        </div>
+      ) : side === "ai" ? (
         <div className="mb-4 space-y-1.5">
           {aiItems.length === 0 && <p className="px-1 text-xs text-gray-400">No visitor is chatting with the assistant right now.</p>}
           {aiItems.map((r) => (
