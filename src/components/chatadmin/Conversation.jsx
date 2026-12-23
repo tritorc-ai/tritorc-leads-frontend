@@ -146,6 +146,7 @@ export default function Conversation({ sessionId, onSeen, onLeave }) {
       const { data: d } = await chatApi.post(`/sessions/${sessionId}/lead`, lead);
       toast.success(`Lead ${d.ref} created`);
       setModal(null);
+      await refresh(); // the inbox list shows the new lead badge at once
       await load();
     } catch (err) { toast.error(errorText(err)); }
     finally { setBusy(false); }
