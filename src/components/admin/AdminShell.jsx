@@ -12,6 +12,7 @@ import { AdminContext } from "./context";
 const NAV = [
   { href: "/admin", label: "Overview", exact: true },
   { href: "/admin/leads", label: "Leads" },
+  { href: "/admin/enquiries", label: "Enquiries" }, // website forms and chat leads (the Leads tab is the PPC campaign enquiries)
   { href: "/admin/map", label: "Map" },
   { href: "/admin/analytics", label: "Analytics" },
   { href: "/admin/questionnaires", label: "Questionnaires" },

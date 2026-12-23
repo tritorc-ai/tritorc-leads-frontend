@@ -108,6 +108,12 @@ export async function fetchPPC(params = {}, options = {}) {
 	return res.data; // { data, pagination }
 }
 
+// The website's own enquiry forms and the chat's leads: contact form / call-back requests and product enquiries.
+export async function fetchEnquiries(kind, params = {}, options = {}) {
+	const res = await api.get(kind === 'product' ? '/api/product' : '/api/contact', { params: { limit: 100, ...params }, signal: options.signal });
+	return res.data; // { data, pagination }
+}
+
 // Totals, daily series, top campaigns / countries / pages and response times for a date range.
 export async function fetchPPCStats(params = {}, options = {}) {
 	const res = await api.get('/api/ppc/stats', { params: cleanParams(params), signal: options.signal });
