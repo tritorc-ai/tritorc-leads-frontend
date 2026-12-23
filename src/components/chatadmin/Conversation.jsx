@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ExternalLink, Loader2, Send, StickyNote, UserRoundCheck, Users } from "lucide-react";
+import { CheckCircle2, ExternalLink, FilePlus2, Loader2, Send, StickyNote, UserRoundCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import chatApi, { errorText } from "@/lib/chatAdminApi";
-import { Badge, Card, Modal, btnGhost, btnPrimary, fmtDateTime, inputCls } from "@/components/hr/ui";
+import { Badge, Card, Field, Modal, btnGhost, btnPrimary, fmtDateTime, inputCls } from "@/components/hr/ui";
 import { useChatAdmin } from "./ChatAdminShell";
 import RichText, { siteHref } from "./RichText";
 
@@ -57,6 +57,7 @@ export default function Conversation({ sessionId, onSeen, onLeave }) {
   const [modal, setModal] = useState(null);
   const [agents, setAgents] = useState([]);
   const [closeMode, setCloseMode] = useState("end");
+  const [lead, setLead] = useState({ name: "", email: "", phone: "", company: "", summary: "", intent: "quote_request" });
   const lastId = useRef(0);
   const bottom = useRef(null);
   const input = useRef(null);
@@ -133,6 +134,22 @@ export default function Conversation({ sessionId, onSeen, onLeave }) {
     try { const { data: d } = await chatApi.get("/agents"); setAgents(d.agents.filter((a) => a.id !== agent?.id && a.active)); } catch (e) { toast.error(errorText(e)); }
   };
   const transfer = async (agentId) => { if (await run(() => chatApi.post(`/sessions/${sessionId}/transfer`, agentId ? { agentId } : {}), agentId ? "Chat passed on" : "Chat put back in the queue")) { setModal(null); if (!agentId || !supervisor) onLeave?.(); } };
+  const openLead = () => {
+    const said = messages.filter((m) => m.sender === "visitor").slice(-4).map((m) => m.body).join(" / ").slice(0, 600);
+    setLead({ name: session.name || "", email: session.email || "", phone: session.phone || "", company: session.company || "", summary: session.summary || said, intent: "quote_request" });
+    setModal("lead");
+  };
+  const createLead = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { data: d } = await chatApi.post(`/sessions/${sessionId}/lead`, lead);
+      toast.success(`Lead ${d.ref} created`);
+      setModal(null);
+      await load();
+    } catch (err) { toast.error(errorText(err)); }
+    finally { setBusy(false); }
+  };
   const close = async () => { if (await run(() => chatApi.post(`/sessions/${sessionId}/close`, { returnToBot: closeMode === "bot" }), "Chat closed")) setModal(null); };
 
   return (
@@ -145,6 +162,7 @@ export default function Conversation({ sessionId, onSeen, onLeave }) {
             <p className="text-xs text-gray-400">Chat #{session.id}{session.country ? ` · ${session.country}` : ""}</p>
           </div>
           <Badge tone={{ bot: "blue", waiting: "amber", human: "green", closed: "gray" }[session.mode]}>{{ bot: "With the assistant", waiting: "Waiting", human: "With a person", closed: "Ended" }[session.mode]}</Badge>
+          {session.leadRef ? <Badge tone="green">Lead {session.leadRef}</Badge> : <button type="button" disabled={busy} onClick={openLead} className={btnGhost}><FilePlus2 className="h-4 w-4" />Create lead</button>}
           {waiting && <button type="button" disabled={busy} onClick={accept} className={btnPrimary}><UserRoundCheck className="h-4 w-4" />Accept chat</button>}
           {canReply && <button type="button" disabled={busy} onClick={openTransfer} className={btnGhost}><Users className="h-4 w-4" />Transfer</button>}
           {canReply && <button type="button" disabled={busy} onClick={() => setModal("close")} className={btnGhost}><CheckCircle2 className="h-4 w-4" />Close</button>}
@@ -220,6 +238,28 @@ export default function Conversation({ sessionId, onSeen, onLeave }) {
             ))}
             <button type="button" disabled={busy} onClick={() => transfer(null)} className={`${btnGhost} w-full`}>Put it back in the queue for anyone</button>
           </div>
+        </Modal>
+      )}
+      {modal === "lead" && (
+        <Modal title="Create a lead from this chat" onClose={() => setModal(null)}>
+          <form onSubmit={createLead} className="space-y-3">
+            <p className="text-xs text-gray-500">The lead is saved with the website's other enquiries, tagged as coming from the chat, and the sales team is notified. The visitor gets a confirmation email only if they agreed to be contacted when the chat started.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Name"><input value={lead.name} onChange={(e) => setLead({ ...lead, name: e.target.value })} required maxLength={120} className={inputCls} /></Field>
+              <Field label="Email"><input type="email" value={lead.email} onChange={(e) => setLead({ ...lead, email: e.target.value })} required maxLength={200} className={inputCls} /></Field>
+              <Field label="Phone"><input value={lead.phone} onChange={(e) => setLead({ ...lead, phone: e.target.value })} maxLength={40} className={inputCls} /></Field>
+              <Field label="Company"><input value={lead.company} onChange={(e) => setLead({ ...lead, company: e.target.value })} maxLength={120} className={inputCls} /></Field>
+            </div>
+            <Field label="Type">
+              <select value={lead.intent} onChange={(e) => setLead({ ...lead, intent: e.target.value })} className={inputCls}>
+                <option value="quote_request">Asked for a quotation or price</option>
+                <option value="purchase_intent">Wants to buy or rent</option>
+                <option value="project">Has a project that needs Tritorc</option>
+              </select>
+            </Field>
+            <Field label="What they need" hint="The tool or service, sizes, quantities, application, timeline."><textarea value={lead.summary} onChange={(e) => setLead({ ...lead, summary: e.target.value })} required minLength={10} maxLength={1500} rows={5} className={inputCls} /></Field>
+            <div className="flex justify-end gap-2"><button type="button" className={btnGhost} onClick={() => setModal(null)}>Cancel</button><button type="submit" className={btnPrimary} disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Create lead</button></div>
+          </form>
         </Modal>
       )}
       {modal === "close" && (
