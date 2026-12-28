@@ -37,7 +37,7 @@ export function StatusDonut({ byStatus }) {
   if (!total) return <p className="py-16 text-center text-sm text-gray-400">No leads in this period</p>;
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center justify-center gap-4">
       <div className="h-40 w-40 shrink-0" role="img" aria-label="Leads by status">
         <ResponsiveContainer>
           <PieChart>
