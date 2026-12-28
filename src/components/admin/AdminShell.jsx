@@ -17,6 +17,7 @@ const NAV = [
   { href: "/admin/analytics", label: "Analytics" },
   { href: "/admin/questionnaires", label: "Questionnaires" },
   { href: "/admin/chat", label: "Chat", editorsOnly: true }, // the inbox for the website visitor chats; viewers cannot answer chats
+  { href: "/admin/packaging", label: "Packaging" }, // quote requests from the website's packaging page, and its catalogue
   { href: "/admin/calculator-settings", label: "Calculators", editorsOnly: true }, // staff settings for the website calculators
   { href: "/admin/settings", label: "Settings", editorsOnly: true }, // the reply mail templates; viewers cannot use the reply buttons
 ];
