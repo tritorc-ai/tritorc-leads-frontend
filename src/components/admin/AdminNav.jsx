@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3, Calculator, ClipboardList, LayoutDashboard, Mail, Map, Menu, Package, Settings,
+  BarChart3, Calculator, ClipboardList, Globe, LayoutDashboard, Mail, Map, Menu, MessageCircle, Package, Settings,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { canEdit } from "@/lib/auth";
@@ -16,6 +16,8 @@ const GROUPS = [
     label: "Inbox",
     items: [
       { href: "/admin/leads", label: "Leads", hint: "From the ad campaigns", icon: Mail },
+      { href: "/admin/enquiries", label: "Enquiries", hint: "From the website forms and chat", icon: Globe },
+      { href: "/admin/chat", label: "Chat", hint: "Talk to website visitors", icon: MessageCircle, editorsOnly: true }, // viewers cannot answer chats
       { href: "/admin/questionnaires", label: "Questionnaires", hint: "Job details and drawings", icon: ClipboardList },
       { href: "/admin/packaging", label: "Packaging", hint: "Quote requests and the box catalogue", icon: Package },
     ],
