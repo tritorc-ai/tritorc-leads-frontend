@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { format } from "date-fns";
-import { Check, Copy, ExternalLink, FileText, Mail, MessageCircle, Phone } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, FileText, Mail, MessageCircle, Phone } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import StatusBadge from "@/components/admin/StatusBadge";
+import api from "@/lib/axios";
 import { ago, fullDate } from "@/lib/adminDates";
 import { findCountryByPhone } from "@/lib/countryDial";
 import { leadFormUrl } from "@/lib/formUrl";
@@ -29,6 +30,7 @@ const safe = (fn, fallback = "") => {
 };
 const day = (value) => (value ? safe(() => format(new Date(value), "d MMM yyyy")) : "");
 const words = (value) => (value ? String(value).replace(/[_-]+/g, " ") : "");
+const size = (bytes) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`);
 
 function Field({ label, children, className = "" }) {
   return (
@@ -59,6 +61,66 @@ function CopyButton({ text, label }) {
     >
       {done ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
     </button>
+  );
+}
+
+// Files the visitor attached to a product enquiry. They need the login header, so each one is fetched and then
+// handed to the browser as a download. Uses the same client, and so the same login, as the leads tables.
+function Attachments({ leadId }) {
+  const [files, setFiles] = useState([]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .get(`/lead/${leadId}/attachments`)
+      .then((res) => live && setFiles(res.data.items || []))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [leadId]);
+
+  const download = async (file) => {
+    try {
+      const res = await api.get(`/lead/${leadId}/attachments/${file.id}`, { responseType: "blob", timeout: 60000 });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.file_name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (e) {
+      toast.error("Could not download the file.");
+    }
+  };
+
+  if (!failed && !files.length) return null;
+
+  return (
+    <section>
+      <p className="mb-1 text-xs font-bold uppercase text-gray-500">Attachments</p>
+      {failed ? (
+        <p role="alert" className="text-sm text-red-700">Could not load the attached files.</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {files.map((f) => (
+            <li key={f.id} className="!m-0 !pl-0">
+              <button
+                type="button"
+                onClick={() => download(f)}
+                title={`Download ${f.file_name}`}
+                className="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm hover:border-[#D6312F]"
+              >
+                <Download className="h-4 w-4 shrink-0 text-gray-500" />
+                <span className="mr-auto truncate">{f.file_name}</span>
+                <span className="shrink-0 text-xs text-gray-500">{size(f.size_bytes)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -152,6 +214,9 @@ export default function LegacyLeadDrawer({ kind, lead, role, onClose, onStatusCh
                   {lead.message || <span className="text-gray-400">No message</span>}
                 </div>
               </section>
+
+              {/* Product leads only: contact lead ids belong to a different table. */}
+              {kind === "product" && <Attachments key={lead.id} leadId={lead.id} />}
 
               {/* This lead's own details */}
               <section className="grid grid-cols-2 gap-3">
